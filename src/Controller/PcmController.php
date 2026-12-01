@@ -11,6 +11,8 @@ use App\Service\PcmPresentationService;
 use App\Service\PcmTimeFormatter;
 use App\Service\Protheus\OrderProtheusService;
 use App\Service\Protheus\OrderListingService;
+use App\Service\Protheus\PossibleDuplicateOrders;
+use App\Service\Protheus\ProtheusRepository;
 use App\Service\Protheus\ProtheusDashboardService;
 use Cake\Http\Exception\BadRequestException;
 use App\Service\SectorDashboardService;
@@ -22,6 +24,28 @@ use InvalidArgumentException;
 
 final class PcmController extends AppController
 {
+    public function possibleDuplicates(): void
+    {
+        $this->request->allowMethod(['get']);
+        try {
+            $filters = PossibleDuplicateOrders::filters($this->request->getQueryParams());
+        } catch (InvalidArgumentException $e) {
+            throw new BadRequestException($e->getMessage());
+        }
+        $this->request->getSession()->close();
+        $result = null;
+        $error = null;
+        try {
+            $orders = (new ProtheusRepository())->openOrdersForComparison();
+            $result = (new PossibleDuplicateOrders())->compare($orders, $filters);
+        } catch (\Throwable $e) {
+            \Cake\Log\Log::error('Consulta de possíveis duplicidades indisponível: ' . get_class($e));
+            $error = 'Não foi possível consultar as O.S. abertas no TOTVS. Tente novamente.';
+            $this->response = $this->response->withStatus(503);
+        }
+        $this->set(compact('filters', 'result', 'error') + ['navigationAreas' => []]);
+    }
+
     public function actionPlan(): void
     {
         $this->request->allowMethod(['get']);

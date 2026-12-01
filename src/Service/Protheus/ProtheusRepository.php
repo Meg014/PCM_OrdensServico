@@ -44,6 +44,11 @@ final class ProtheusRepository implements ProtheusReaderInterface
         return $this->read(OrderAuditQueries::USERS);
     }
 
+    public function openOrdersForComparison(): array
+    {
+        return $this->read(ProtheusQueries::OPEN_FOR_COMPARISON);
+    }
+
     /** Two bounded reads per batch; STQ originals and summary provenance stay separate. */
     public function summarizeOrders(array $orders): array
     {

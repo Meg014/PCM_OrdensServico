@@ -60,7 +60,7 @@ class AppController extends Controller
         $controller = $this->request->getParam('controller');
         $action = $this->request->getParam('action');
         if ($controller === 'ReportImports' || ($controller === 'Pcm' && !in_array($action, [
-            'index', 'orders', 'presentation', 'presentationData', 'dashboardData',
+            'index', 'orders', 'possibleDuplicates', 'presentation', 'presentationData', 'dashboardData',
             'sector', 'sectorData', 'sectorOptions', 'protheusOrder', 'protheusOrderData', 'equipment',
             'exportSector', 'exportOrders', 'exportEquipment', 'exportSectorEntries', 'exportOrderEntries',
             'opportunityStops', 'exportOpportunityStops',

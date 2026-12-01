@@ -9,7 +9,7 @@ class Element {
     addEventListener(type, callback) { this.listeners[type] = callback; }
     setAttribute(key, value) { this.attributes[key] = value; }
     removeAttribute(key) { delete this.attributes[key]; }
-    append(child) { this.children.push(child); }
+    append(...children) { this.children.push(...children); }
     replaceChildren() { this.children = []; }
     focus() {}
     scrollIntoView() {}
@@ -42,16 +42,27 @@ function harness(reply) {
 const ok = results => ({ok: true, redirected: false, headers: {get: () => 'application/json'}, json: async () => ({results})});
 
 test('searches code/name, selects exact branch by keyboard and clears identity when edited', async () => {
-    const h = harness(() => ok([{code: 'BOM 01', name: 'BOMBA <script>', branch: '02'}]));
+    const h = harness(() => ok([
+        {code: 'BOM 01', name: 'BOMBA <script>', branch: '02', cost_center_description: 'Oficina', situation: 'I'},
+        {code: 'BOM 02', name: 'BOMBA', branch: '01', cost_center_description: 'Caldeira', situation: 'A'},
+    ]));
     h.type('BOM');
     await h.run();
     assert.equal(h.calls[0].url.searchParams.get('q'), 'BOM');
-    assert.equal(h.list.children[0].textContent, 'BOM 01 — BOMBA <script> · Filial 02');
+    const [title, details] = h.list.children[0].children;
+    assert.equal(title.textContent, 'BOM 01 — BOMBA <script>');
+    assert.equal(details.textContent, 'Oficina · ');
+    assert.equal(details.children[0].textContent, 'Desativado');
+    assert.equal(details.children[0].className, 'text-danger');
+    const active = h.list.children[1].children[1].children[0];
+    assert.equal(active.textContent, 'Ativo');
+    assert.equal(active.className, 'text-success');
     assert.equal(h.list.hidden, false);
     assert.equal(h.key('ArrowDown'), true);
     assert.equal(h.key('Enter'), true);
     assert.equal(h.selected.value, 'BOM 01');
     assert.equal(h.branch.value, '02');
+    assert.equal(h.message.textContent, 'Selecionado: BOM 01 — BOMBA <script>');
     assert.equal(h.input.value, 'BOM 01 — BOMBA <script>');
     assert.equal(h.list.hidden, true);
     h.type('bomba');

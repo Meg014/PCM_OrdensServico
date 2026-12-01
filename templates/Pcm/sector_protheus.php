@@ -33,7 +33,7 @@ $equipmentScopeEmpty = $sector['available'] && !$sector['orders']
 <input type="hidden" name="bem_filial" value="<?= h($sector['filters']['filial']) ?>" data-branch>
 <div id="equipment-options" role="listbox" aria-label="Equipamentos encontrados" class="list-group pcm-sector-equipment-options shadow" hidden></div>
 </div>
-<small role="status" aria-live="polite" class="text-body-secondary">Selecione uma sugestão para filtrar o Bem e a filial.</small>
+<small role="status" aria-live="polite" class="text-body-secondary">Selecione uma sugestão para filtrar o equipamento exato.</small>
 </div>
 <?php foreach (['date_start' => 'Data inicial', 'date_end' => 'Data final'] as $key => $label): ?>
 <div><?= $this->Form->control($key, ['type' => 'text', 'label' => $label, 'class' => 'form-control', 'placeholder' => 'dd/mm/aaaa', 'maxlength' => 10, 'pattern' => '\d{2}/\d{2}/\d{4}', 'value' => $sector['filters'][$key] === '' ? '' : implode('/', array_reverse(explode('-', $sector['filters'][$key])))]) ?></div>

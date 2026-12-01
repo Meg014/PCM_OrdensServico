@@ -22,7 +22,7 @@
         input.value = `${item.code} — ${item.name || 'Sem nome'}`;
         selected.value = item.code;
         branch.value = item.branch;
-        message.textContent = `Selecionado: ${input.value} · Filial ${item.branch || 'compartilhada'}`;
+        message.textContent = `Selecionado: ${input.value}`;
         close();
         input.focus();
     };
@@ -62,7 +62,24 @@
                     option.id = `${list.id}-${index}`;
                     option.setAttribute('role', 'option');
                     option.setAttribute('aria-selected', 'false');
-                    option.textContent = `${item.code} — ${item.name || 'Sem nome'} · Filial ${item.branch || 'compartilhada'}`;
+                    const title = document.createElement('span');
+                    title.className = 'd-block';
+                    title.textContent = `${item.code} — ${item.name || 'Sem nome'}`;
+                    const details = document.createElement('small');
+                    details.className = 'd-block';
+                    details.textContent = `${item.cost_center_description || 'Centro de custo não informado'} · `;
+                    const status = document.createElement('span');
+                    if (item.situation === 'A') {
+                        status.className = 'text-success';
+                        status.textContent = 'Ativo';
+                    } else if (item.situation === 'I') {
+                        status.className = 'text-danger';
+                        status.textContent = 'Desativado';
+                    } else {
+                        status.textContent = 'Situação não informada';
+                    }
+                    details.append(status);
+                    option.append(title, details);
                     option.addEventListener('mousedown', event => event.preventDefault());
                     option.addEventListener('click', () => choose(item));
                     list.append(option);

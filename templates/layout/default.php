@@ -63,13 +63,21 @@ $title = trim($this->fetch('title')) ?: 'PCM';
                     <li class="nav-item"><?= $this->Html->link('Meu Perfil', '/meu-perfil', ['class' => 'nav-link']) ?></li>
                     <?php if (!$currentUser->must_change_password): ?>
                     <li class="nav-item"><?= $this->Html->link('Ordens de Serviço', ['_name' => 'pcm-orders'], ['class' => 'nav-link']) ?></li>
-                    <li class="nav-item"><?= $this->Html->link('Possíveis O.S. Duplicadas', ['_name' => 'pcm-possible-duplicates'], ['class' => 'nav-link']) ?></li>
+                    <?php if (in_array($currentUser->role, ['ADMIN', 'USUARIO'], true)): ?>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
+                           aria-expanded="false">PCM</a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><?= $this->Html->link('Possíveis O.S. Duplicadas', ['_name' => 'pcm-possible-duplicates'], ['class' => 'dropdown-item']) ?></li>
+                            <?php if ($currentUser->role === 'ADMIN'): ?>
+                            <li><?= $this->Html->link('Reclassificação de O.S.', '/pcm/reclassificacao-os', ['class' => 'dropdown-item']) ?></li>
+                            <li><?= $this->Html->link('Usuários', '/usuarios', ['class' => 'dropdown-item']) ?></li>
+                            <?php endif; ?>
+                        </ul>
+                    </li>
+                    <?php endif; ?>
                     <li class="nav-item"><?= $this->Html->link('Plano de Ação', ['_name' => 'pcm-action-plan'], ['class' => 'nav-link']) ?></li>
                     <li class="nav-item"><?= $this->Html->link('Não Conformidades', '/pcm/nao-conformidades', ['class' => 'nav-link']) ?></li>
-                    <?php if ($currentUser->role === 'ADMIN'): ?>
-                        <li class="nav-item"><?= $this->Html->link('Reclassificação de O.S.', '/pcm/reclassificacao-os', ['class' => 'nav-link']) ?></li>
-                        <li class="nav-item"><?= $this->Html->link('Usuários', '/usuarios', ['class' => 'nav-link']) ?></li>
-                    <?php endif; ?>
                     <li class="nav-item">
                         <?= $this->Html->link('PCM Geral', ['_name' => 'pcm'], ['class' => 'nav-link']) ?>
                     </li>

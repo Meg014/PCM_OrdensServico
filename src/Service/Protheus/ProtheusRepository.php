@@ -46,7 +46,7 @@ final class ProtheusRepository implements ProtheusReaderInterface
 
     public function openOrdersForComparison(): array
     {
-        return $this->read(ProtheusQueries::OPEN_FOR_COMPARISON);
+        return PossibleDuplicateOrders::withoutRoutes($this->read(ProtheusQueries::OPEN_FOR_COMPARISON));
     }
 
     /** Two bounded reads per batch; STQ originals and summary provenance stay separate. */

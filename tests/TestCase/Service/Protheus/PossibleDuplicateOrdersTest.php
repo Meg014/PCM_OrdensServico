@@ -49,6 +49,29 @@ final class PossibleDuplicateOrdersTest extends TestCase
         self::assertFalse(ProtheusQueries::allows(ProtheusQueries::OPEN_FOR_COMPARISON . ' '));
     }
 
+    public function testRoutesAreExcludedBeforePendingAndConfirmedCounts(): void
+    {
+        $rows = [];
+        $reviews = [];
+        foreach ([['A', ' rot '], ['PREVLAM FAB 3', ''], ['PREVMEC FAB 4', 'MEC']] as $i => [$code, $family]) {
+            $a = (string)($i * 2 + 1);
+            $b = (string)($i * 2 + 2);
+            foreach ([$a, $b] as $number) {
+                $rows[] = array_replace($this->order($number, 'Trocar rolamento'), ['asset_code' => $code, 'equipment_family' => $family]);
+            }
+            $reviews[PossibleDuplicateOrders::pairKey('01', $b, $a)] = [
+                'branch' => '01', 'first_number' => $a, 'second_number' => $b, 'decision' => 'confirmed', 'score' => 100,
+            ];
+        }
+        $eligible = PossibleDuplicateOrders::withoutRoutes($rows);
+        $filters = PossibleDuplicateOrders::filters([]);
+        self::assertSame(['5', '6'], array_column($eligible, 'number'));
+        self::assertSame([100], array_column($this->pairs($eligible), 'score'));
+        self::assertSame([], (new PossibleDuplicateOrders())->compare($eligible, $filters, $reviews)['groups']);
+        self::assertCount(1, PossibleDuplicateOrders::openConfirmations($eligible, $reviews, $filters));
+        self::assertSame([], PossibleDuplicateOrders::openConfirmations([$eligible[0]], $reviews, $filters));
+    }
+
     public function testPaginationKeepsEveryPair(): void
     {
         $rows = array_map(fn($i) => $this->order((string)$i, 'Trocar bomba'), range(1, 11));

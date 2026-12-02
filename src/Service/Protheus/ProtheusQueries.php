@@ -593,19 +593,17 @@ SELECT RTRIM(j.TJ_FILIAL) AS branch, RTRIM(j.TJ_ORDEM) AS number, RTRIM(j.TJ_COD
     CONVERT(VARCHAR(MAX), j.TJ_OBSERVA) AS description,
     CONVERT(char(10), TRY_CONVERT(date, NULLIF(j.TJ_DTORIGI, ''), 112), 103) AS origin_date,
     CASE WHEN bl.matches = 1 THEN bl.name WHEN bl.matches = 0 AND bs.matches = 1 THEN bs.name END AS asset_name,
+    CASE WHEN bl.matches > 0 THEN bl.family ELSE bs.family END AS equipment_family,
     CASE WHEN sl.matches = 1 THEN sl.name WHEN sl.matches = 0 AND ss.matches = 1 THEN ss.name END AS service_name
 FROM dbo.STJ010 j
-OUTER APPLY (SELECT COUNT(*) AS matches, MAX(b.T9_NOME) AS name FROM dbo.ST9010 b WHERE b.T9_CODBEM = j.TJ_CODBEM AND b.T9_FILIAL = j.TJ_FILIAL AND b.D_E_L_E_T_ <> '*') bl
-OUTER APPLY (SELECT COUNT(*) AS matches, MAX(b.T9_NOME) AS name FROM dbo.ST9010 b WHERE b.T9_CODBEM = j.TJ_CODBEM AND b.T9_FILIAL = '' AND b.D_E_L_E_T_ <> '*') bs
+OUTER APPLY (SELECT COUNT(*) AS matches, MAX(b.T9_NOME) AS name, MAX(b.T9_CODFAMI) AS family FROM dbo.ST9010 b WHERE b.T9_CODBEM = j.TJ_CODBEM AND b.T9_FILIAL = j.TJ_FILIAL AND b.D_E_L_E_T_ <> '*') bl
+OUTER APPLY (SELECT COUNT(*) AS matches, MAX(b.T9_NOME) AS name, MAX(b.T9_CODFAMI) AS family FROM dbo.ST9010 b WHERE b.T9_CODBEM = j.TJ_CODBEM AND b.T9_FILIAL = '' AND b.D_E_L_E_T_ <> '*') bs
 OUTER APPLY (SELECT COUNT(*) AS matches, MAX(s.T4_NOME) AS name FROM dbo.ST4010 s WHERE s.T4_SERVICO = j.TJ_SERVICO AND s.T4_FILIAL = j.TJ_FILIAL AND s.D_E_L_E_T_ <> '*') sl
 OUTER APPLY (SELECT COUNT(*) AS matches, MAX(s.T4_NOME) AS name FROM dbo.ST4010 s WHERE s.T4_SERVICO = j.TJ_SERVICO AND s.T4_FILIAL = '' AND s.D_E_L_E_T_ <> '*') ss
 WHERE j.D_E_L_E_T_ <> '*' AND
 SQL
         . ' ' . ProtheusOperationalEligibility::OPEN . "\n" . <<<'SQL'
-    AND j.TJ_CODBEM <> '' AND j.TJ_ORDEM <> ''
-    AND EXISTS (SELECT 1 FROM dbo.STJ010 peer WHERE peer.TJ_FILIAL = j.TJ_FILIAL
-        AND peer.TJ_CODBEM = j.TJ_CODBEM AND peer.TJ_ORDEM <> j.TJ_ORDEM
-        AND peer.D_E_L_E_T_ <> '*' AND peer.TJ_SITUACA = 'L' AND peer.TJ_TERMINO = 'N')
+    AND j.TJ_ORDEM <> ''
     AND (SELECT COUNT(*) FROM dbo.STJ010 ident WHERE ident.TJ_FILIAL = j.TJ_FILIAL
         AND ident.TJ_ORDEM = j.TJ_ORDEM AND ident.D_E_L_E_T_ <> '*') = 1
 ORDER BY j.TJ_FILIAL, j.TJ_CODBEM, j.TJ_ORDEM

@@ -29,13 +29,23 @@ final class PossibleDuplicateOrders
         return $filters + ['page' => $page];
     }
 
+    public static function withoutRoutes(array $orders): array
+    {
+        return array_values(array_filter($orders, static fn($row) => !OrderDescriptions::usesEquipmentDescription(
+            $row['asset_code'], $row['equipment_family']
+        )));
+    }
+
     /** Each page contains up to 50 pairs. SQL orders the input by branch, asset and number. */
-    public function compare(array $rows, array $filters): array
+    public function compare(array $rows, array $filters, array $activeReviews = []): array
     {
         $fold = Transliterator::create('NFD; [:Nonspacing Mark:] Remove; NFC; Lower()');
         $groups = [];
         $assetFilter = $fold->transliterate($filters['asset']);
         foreach ($rows as $row) {
+            if ($row['asset_code'] === '') {
+                continue;
+            }
             if ($assetFilter !== '' && !str_contains($fold->transliterate($row['asset_code'] . ' ' . $row['asset_name']), $assetFilter)) {
                 continue;
             }
@@ -67,6 +77,9 @@ final class PossibleDuplicateOrders
                     $right = $orders[$j];
                     $a = $left['row'];
                     $b = $right['row'];
+                    if ($activeReviews && isset($activeReviews[self::pairKey($a['branch'], $a['number'], $b['number'])])) {
+                        continue;
+                    }
                     if ($filters['number'] !== '' && !in_array($filters['number'], [$a['number'], $b['number']], true)) {
                         continue;
                     }
@@ -98,5 +111,37 @@ final class PossibleDuplicateOrders
         }
 
         return ['groups' => $result, 'more' => false];
+    }
+
+    public static function pairKey(string $branch, string $a, string $b): string
+    {
+        return json_encode(strcmp($a, $b) <= 0 ? [$branch, $a, $b] : [$branch, $b, $a], JSON_THROW_ON_ERROR);
+    }
+
+    /** Confirmations depend on both identities still being open, even if the descriptions change. */
+    public static function openConfirmations(array $orders, array $reviews, array $filters): array
+    {
+        $fold = Transliterator::create('NFD; [:Nonspacing Mark:] Remove; NFC; Lower()');
+        $asset = $fold->transliterate($filters['asset']);
+        $open = [];
+        foreach ($orders as $row) {
+            $open[$row['branch']][$row['number']] = $row;
+        }
+        $pairs = [];
+        foreach ($reviews as $review) {
+            $branch = $review['branch'];
+            $a = $open[$branch][$review['first_number']] ?? null;
+            $b = $open[$branch][$review['second_number']] ?? null;
+            if ($review['decision'] !== 'confirmed' || !$a || !$b) {
+                continue;
+            }
+            if ($filters['number'] !== '' && !in_array($filters['number'], [$a['number'], $b['number']], true)) continue;
+            if ($filters['cost_center'] !== '' && !in_array($filters['cost_center'], [$a['cost_center'], $b['cost_center']], true)) continue;
+            if ($filters['level'] !== '' && $filters['level'] !== ($review['score'] >= 85 ? 'alta' : 'media')) continue;
+            if ($asset !== '' && !str_contains($fold->transliterate($a['asset_code'] . ' ' . $a['asset_name']), $asset)
+                && !str_contains($fold->transliterate($b['asset_code'] . ' ' . $b['asset_name']), $asset)) continue;
+            $pairs[] = $review + ['orders' => [$a, $b]];
+        }
+        return $pairs;
     }
 }

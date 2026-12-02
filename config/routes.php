@@ -79,7 +79,8 @@ return function (RouteBuilder $routes): void {
         $builder->get('/pcm/setor/{code}/data', ['controller' => 'Pcm', 'action' => 'sectorData'], 'pcm-sector-data')
             ->setPass(['code'])->setPatterns(['code' => '[A-Za-z0-9_-]+']);
         $builder->get('/pcm/ordens', ['controller' => 'Pcm', 'action' => 'orders'], 'pcm-orders');
-        $builder->get('/pcm/ordens/possiveis-duplicadas', ['controller' => 'Pcm', 'action' => 'possibleDuplicates'], 'pcm-possible-duplicates');
+        $builder->connect('/pcm/ordens/possiveis-duplicadas', ['controller' => 'Pcm', 'action' => 'possibleDuplicates'], ['_name' => 'pcm-possible-duplicates'])
+            ->setMethods(['GET', 'POST']);
         $builder->get('/pcm/ordens/equipamentos', ['controller' => 'Pcm', 'action' => 'equipmentSuggestions'], 'pcm-equipment-suggestions');
         $builder->get('/pcm/plano-de-acao', ['controller' => 'Pcm', 'action' => 'actionPlan'], 'pcm-action-plan');
         $builder->get('/pcm/plano-de-acao/excel', ['controller' => 'Pcm', 'action' => 'exportActionPlan'], 'pcm-action-plan-excel');

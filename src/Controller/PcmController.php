@@ -5,6 +5,7 @@ namespace App\Controller;
 
 use App\Service\CurrentSnapshotService;
 use App\Service\DataQualityService;
+use App\Service\DuplicateOrderReviews;
 use App\Service\PcmHistoryService;
 use App\Service\PcmIndicatorService;
 use App\Service\PcmPresentationService;
@@ -24,26 +25,73 @@ use InvalidArgumentException;
 
 final class PcmController extends AppController
 {
-    public function possibleDuplicates(): void
+    public function possibleDuplicates(): ?Response
     {
-        $this->request->allowMethod(['get']);
+        $this->request->allowMethod(['get', 'post']);
         try {
             $filters = PossibleDuplicateOrders::filters($this->request->getQueryParams());
         } catch (InvalidArgumentException $e) {
             throw new BadRequestException($e->getMessage());
         }
+        $tab = $this->request->getQuery('tab', 'pending');
+        if (!in_array($tab, ['pending', 'confirmed', 'history'], true)) {
+            throw new BadRequestException('Lista de análises inválida.');
+        }
+        $reviews = new DuplicateOrderReviews();
+        $enabled = $reviews->enabled();
+        if ($this->request->is('post')) {
+            $actor = (int)$this->request->getAttribute('identity')->getIdentifier();
+            try {
+                if (!$enabled) {
+                    throw new \DomainException('O registro de análises requer PostgreSQL local.');
+                }
+                if ($this->request->getData('decision') === 'undo') {
+                    $reviews->undo((int)$this->request->getData('id'), $actor);
+                    $this->Flash->success('Decisão desfeita.');
+                } else {
+                    $reviews->decide($this->request->getData(), (new ProtheusRepository())->openOrdersForComparison(), $actor);
+                    $this->Flash->success('Análise registrada.');
+                }
+            } catch (\DomainException $e) {
+                $this->Flash->error($e->getMessage());
+            } catch (\Throwable $e) {
+                $this->log('Erro ao registrar análise de O.S.: ' . get_class($e), 'error');
+                $this->Flash->error('Não foi possível registrar a alteração. Confira o histórico antes de tentar novamente.');
+            }
+            return $this->redirect(['_name' => 'pcm-possible-duplicates', '?' => $filters + ['tab' => $tab]], 303);
+        }
         $this->request->getSession()->close();
         $result = null;
+        $items = [];
+        $more = false;
+        $confirmedCount = 0;
         $error = null;
         try {
-            $orders = (new ProtheusRepository())->openOrdersForComparison();
-            $result = (new PossibleDuplicateOrders())->compare($orders, $filters);
+            if ($tab === 'history') {
+                $items = $enabled ? $reviews->history($filters['page']) : [];
+                $more = count($items) > 50;
+                $items = array_slice($items, 0, 50);
+            } else {
+                $orders = (new ProtheusRepository())->openOrdersForComparison();
+                $active = $enabled ? $reviews->active() : [];
+                $confirmed = PossibleDuplicateOrders::openConfirmations($orders, $active, $filters);
+                $confirmedCount = count($confirmed);
+                if ($tab === 'confirmed') {
+                    $offset = ($filters['page'] - 1) * 50;
+                    $items = array_slice($confirmed, $offset, 50);
+                    $more = $confirmedCount > $offset + 50;
+                } else {
+                    $result = (new PossibleDuplicateOrders())->compare($orders, $filters, $active);
+                    $more = $result['more'];
+                }
+            }
         } catch (\Throwable $e) {
             \Cake\Log\Log::error('Consulta de possíveis duplicidades indisponível: ' . get_class($e));
-            $error = 'Não foi possível consultar as O.S. abertas no TOTVS. Tente novamente.';
+            $error = 'Não foi possível carregar as análises. Tente novamente.';
             $this->response = $this->response->withStatus(503);
         }
-        $this->set(compact('filters', 'result', 'error') + ['navigationAreas' => []]);
+        $this->set(compact('filters', 'result', 'error', 'enabled', 'tab', 'items', 'more', 'confirmedCount') + ['navigationAreas' => []]);
+        return null;
     }
 
     public function actionPlan(): void

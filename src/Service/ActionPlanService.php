@@ -63,6 +63,11 @@ final class ActionPlanService
         $names = [];
         $tasks = [];
         foreach ($rows as $row) {
+            if (\App\Service\Protheus\OrderDescriptions::usesEquipmentDescription(
+                $row['TJ_CODBEM'] ?? null, $row['equipment_family'] ?? null
+            )) {
+                continue;
+            }
             foreach (['identity_count', 'cost_center_matches', 'equipment_matches', 'service_matches', 'professional_matches', 'task_matches'] as $field) {
                 if ((int)($row[$field] ?? 0) > 1) {
                     throw new DomainException('Há cadastros ambíguos no TOTVS. Nenhum arquivo foi gerado.');

@@ -36,6 +36,7 @@ SQL;
         // can also appear as NULL aliases on installations where the columns are absent.
         preg_match_all('/\bTJ_[A-Z0-9]+\b/', $sql, $matches);
         $columns = ['o.D_E_L_E_T_', 'o.R_E_C_N_O_'];
+        if (str_contains($sql, 'j.I_N_S_D_T_')) $columns[] = 'o.I_N_S_D_T_';
         foreach (array_unique($matches[0]) as $column) {
             if ($column === 'TJ_CODAREA') continue;
             if (in_array($column, ['TJ_USUAINI', 'TJ_USUAFIM'], true) && !str_contains($sql, 'j.' . $column)) continue;

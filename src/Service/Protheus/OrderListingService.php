@@ -83,6 +83,7 @@ final class OrderListingService
         try {
             $repository = $this->repository ?? new ProtheusRepository(budgetSeconds: 8, areaScope: $this->areaScope);
             $repository = $repository->withChecklistFilter($filters)->withAuditSelection($filters);
+            if (!$export) $repository = $repository->withCreationDateOrder();
             if ($plannedPeriod !== null) $repository = $repository->withPlannedPeriod($plannedPeriod);
             if ($drilldown) {
                 if ($filters['nome_bem'] !== '') $repository = $repository->withEquipmentSubstring($filters['nome_bem']);

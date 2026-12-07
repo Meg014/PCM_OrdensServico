@@ -27,6 +27,7 @@ final class ProtheusRepository implements ProtheusReaderInterface
     private string $sectorStage = 'connection';
     private ?string $equipmentSubstring = null;
     private ?array $sectorPeriod = null;
+    private bool $sortByCreation = false;
     private ?array $plannedPeriod = null;
     private array $auditSelection = [];
     private string $drilldownNumber = '';
@@ -92,6 +93,14 @@ final class ProtheusRepository implements ProtheusReaderInterface
     public function checklistServices(): array
     {
         return $this->read(ChecklistServiceFilter::options());
+    }
+
+    public function withCreationDateOrder(): self
+    {
+        $copy = clone $this;
+        $copy->sortByCreation = true;
+
+        return $copy;
     }
 
     public function withPlannedPeriod(array $filters): self
@@ -373,7 +382,7 @@ final class ProtheusRepository implements ProtheusReaderInterface
         $resolveCostCenter = ($selection['services'] ?? []) === ProtheusSectorService::SERVICES['opportunity'];
         $rows = $this->read(
             ProtheusSectorQueries::page($backlogAge !== '', $areaScoped, $resolveCostCenter),
-            $pageParams + ['date_start' => $start,
+            $pageParams + ['sort_by_creation' => (int)$this->sortByCreation, 'date_start' => $start,
             'date_end' => $end, 'offset' => ($page - 1) * $limit, 'fetch' => $limit + 1,
             'card_status' => $selection['status'] ?? '', 'card_type' => $selection['type'] ?? '',
             'card_service1' => $selection['services'][0] ?? '', 'card_service2' => $selection['services'][1] ?? '',
@@ -644,7 +653,7 @@ final class ProtheusRepository implements ProtheusReaderInterface
                 $historical === '1',
                 $safra === '1',
             ),
-            $params,
+            $params + ['sort_by_creation' => (int)$this->sortByCreation],
             ['offset' => 'integer', 'fetch' => 'integer'],
         );
         foreach ($rows as &$row) {

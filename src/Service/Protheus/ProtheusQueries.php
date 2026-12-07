@@ -371,7 +371,7 @@ SQL;
         }
 
         // The general export displays the same OS observation used by the detail page.
-        return self::orderPage($where, false, false, true, $join, self::ORIGIN_DATE, 'origin_date');
+        return self::orderPage($where, false, false, true, $join, self::ORIGIN_DATE, 'origin_date', true);
     }
 
     /** General, filtered, bounded page with one row per STL010 entry. */
@@ -461,22 +461,32 @@ SQL;
     public const REFERENCE_DATE = "COALESCE(TRY_CONVERT(date, NULLIF(j.TJ_DTMRFIM, ''), 112), TRY_CONVERT(date, NULLIF(j.TJ_DTMRINI, ''), 112), TRY_CONVERT(date, NULLIF(j.TJ_DTORIGI, ''), 112))";
     public const ORIGIN_DATE = "TRY_CONVERT(date, NULLIF(j.TJ_DTORIGI, ''), 112)";
 
-    private static function orderPage(string $where, bool $startUser, bool $endUser, bool $description = true, string $join = '', ?string $dateExpression = null, string $dateAlias = 'reference_date'): string
+    public static function creationDate(string $timestamp): string
+    {
+        return "CONVERT(char(10), CAST({$timestamp} AT TIME ZONE 'UTC' AT TIME ZONE 'E. South America Standard Time' AS date), 23)";
+    }
+
+    private static function orderPage(string $where, bool $startUser, bool $endUser, bool $description = true, string $join = '', ?string $dateExpression = null, string $dateAlias = 'reference_date', bool $orderListing = false): string
     {
         $start = $startUser ? 'j.TJ_USUAINI' : 'CAST(NULL AS VARCHAR(25))';
         $end = $endUser ? 'j.TJ_USUAFIM' : 'CAST(NULL AS VARCHAR(25))';
         $descriptionColumn = $description ? 'CONVERT(VARCHAR(MAX), j.TJ_OBSERVA) AS descricao,' : '';
         $referenceDate = $dateExpression ?? self::REFERENCE_DATE;
+        $sortColumn = $orderListing ? 'sort_date' : $dateAlias;
+        $sortProjection = $orderListing
+            ? "CASE WHEN :sort_by_creation = 1 THEN j.I_N_S_D_T_ ELSE CAST({$referenceDate} AS datetime2) END AS sort_date,"
+            : '';
+        $creationProjection = $orderListing ? self::creationDate('j.I_N_S_D_T_') . ' AS creation_date,' : '';
         $where = '(' . $where . ') AND ' . ProtheusOperationalEligibility::notCanceled('j');
 
         return <<<SQL
 WITH page_keys AS (
-    SELECT j.R_E_C_N_O_, {$referenceDate} AS {$dateAlias},
+    SELECT j.R_E_C_N_O_, {$referenceDate} AS {$dateAlias}, {$sortProjection}
            COUNT(*) OVER (PARTITION BY j.TJ_FILIAL, j.TJ_ORDEM) AS identity_count
     FROM dbo.STJ010 j
     {$join}
     WHERE {$where}
-    ORDER BY {$dateAlias} DESC, j.R_E_C_N_O_ DESC
+    ORDER BY {$sortColumn} DESC, j.R_E_C_N_O_ DESC
     OFFSET :offset ROWS FETCH NEXT :fetch ROWS ONLY
 )
 SELECT j.R_E_C_N_O_ AS record_id, p.identity_count, j.TJ_FILIAL, j.TJ_ORDEM, j.TJ_CODBEM,
@@ -487,7 +497,7 @@ SELECT j.R_E_C_N_O_ AS record_id, p.identity_count, j.TJ_FILIAL, j.TJ_ORDEM, j.T
        CASE WHEN s_local.matches > 0 THEN s_local.name ELSE s_shared.name END AS service_name,
        CASE WHEN s_local.matches > 0 THEN s_local.matches ELSE s_shared.matches END AS service_matches,
        j.TJ_TIPO, j.TJ_CODAREA, j.TJ_CCUSTO, j.TJ_SITUACA, j.TJ_TERMINO,
-       {$descriptionColumn}
+       {$descriptionColumn} {$creationProjection}
        j.TJ_DTORIGI, j.TJ_DTPPINI, j.TJ_HOPPINI, j.TJ_DTPPFIM, j.TJ_HOPPFIM,
        j.TJ_DTPRINI, j.TJ_HOPRINI, j.TJ_DTPRFIM, j.TJ_HOPRFIM,
        j.TJ_DTMPINI, j.TJ_HOMPINI, j.TJ_DTMPFIM, j.TJ_HOMPFIM,
@@ -520,7 +530,7 @@ OUTER APPLY (
     WHERE s.T4_SERVICO = j.TJ_SERVICO AND s.D_E_L_E_T_ <> '*'
       AND s.T4_FILIAL = ''
 ) s_shared
-ORDER BY p.{$dateAlias} DESC, p.R_E_C_N_O_ DESC
+ORDER BY p.{$sortColumn} DESC, p.R_E_C_N_O_ DESC
 SQL;
     }
 

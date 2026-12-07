@@ -25,7 +25,7 @@ final class ProtheusSectorQueries
 WITH scoped AS (
     SELECT j.R_E_C_N_O_ AS record_id, j.TJ_FILIAL, j.TJ_ORDEM, j.TJ_CODBEM, j.TJ_SERVICO,
         j.TJ_TIPO, j.TJ_CODAREA, j.TJ_CCUSTO, j.TJ_SITUACA, j.TJ_TERMINO,
-        j.TJ_CODAREA AS original_area,
+        j.TJ_CODAREA AS original_area, j.I_N_S_D_T_ AS created_at,
         CONVERT(VARCHAR(MAX), j.TJ_OBSERVA) AS descricao,
         TRY_CONVERT(date, NULLIF(j.TJ_DTMPINI, ''), 112) AS planned_date,
         {{INDICATOR_DATE}} AS indicator_date,
@@ -256,6 +256,7 @@ SQL;
     public static function page(bool $backlog = false, bool $area = true, bool $costCenterName = false): string
     {
         $source = $backlog ? 'classified' : 'filtered';
+        $creationDate = ProtheusQueries::creationDate('filtered.created_at');
         $ageColumns = $backlog ? ', CONVERT(VARCHAR(10), origin_date, 23) AS origin_date, age_days' : '';
         $ageFilter = $backlog ? " AND (CASE WHEN is_checklist = 1 THEN 'route_all' ELSE 'all' END = :backlog_age"
             . " OR CASE WHEN is_checklist = 1 THEN checklist_bucket ELSE age_bucket END = :backlog_bucket)" : '';
@@ -277,7 +278,7 @@ SQL : '';
 
 SELECT record_id, TJ_FILIAL, TJ_ORDEM, descricao, TJ_CODBEM, equipment_name, equipment_family, TJ_SERVICO, service_name,
     TJ_CODAREA, TJ_CCUSTO, TJ_TIPO, TJ_SITUACA, TJ_TERMINO, filtered.status AS status,
-    CONVERT(VARCHAR(10), origin_date, 23) AS origin_date, CONVERT(VARCHAR(8), origin_date, 112) AS TJ_DTORIGI,
+    {$creationDate} AS creation_date, CONVERT(VARCHAR(10), origin_date, 23) AS origin_date, CONVERT(VARCHAR(8), origin_date, 112) AS TJ_DTORIGI,
     CONVERT(VARCHAR(10), planned_date, 23) AS planned_date, TJ_HOMPINI, TJ_DTPRINI, TJ_HOPRINI,
     TJ_DTMRINI, TJ_HOMRINI, TJ_DTMRFIM, TJ_HOMRFIM,
     identity_count, equipment_matches, service_matches {$ageColumns}{$costCenterColumn}
@@ -299,7 +300,7 @@ WHERE (d.start_date = '' OR indicator_date >= CONVERT(date, NULLIF(d.start_date,
             AND allowed.name = filtered.service_name
     ))
 {$ageFilter}
-ORDER BY planned_date DESC, record_id DESC
+ORDER BY CASE WHEN :sort_by_creation = 1 THEN filtered.created_at ELSE CAST(filtered.planned_date AS datetime2) END DESC, record_id DESC
 OFFSET :offset ROWS FETCH NEXT :fetch ROWS ONLY
 OPTION (RECOMPILE)
 SQL;

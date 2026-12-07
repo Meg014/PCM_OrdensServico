@@ -76,7 +76,7 @@ $pageUrl = static fn (int $page) => ['_name' => 'pcm-orders',
 <select class="form-select" id="filter-area" name="area"><option value="">Todos</option>
 <?php foreach (($areas ?? []) as $area): ?><option value="<?= h($area) ?>"<?= ($filters['area'] ?? '') === $area ? ' selected' : '' ?>><?= h($areaName($area)) ?></option><?php endforeach; ?>
 </select></div>
-<?php foreach (['date_start' => 'Data inicial', 'date_end' => 'Data final'] as $key => $label): ?>
+<?php foreach (['date_start' => 'Data prevista inicial', 'date_end' => 'Data prevista final'] as $key => $label): ?>
 <div class="col-12 col-md-6 col-xl-3"><label class="form-label" for="filter-<?= h($key) ?>"><?= h($label) ?></label>
 <input type="date" class="form-control" id="filter-<?= h($key) ?>" name="<?= h($key) ?>" value="<?= h($filters[$key] ?? '') ?>" aria-describedby="origin-date-help"></div>
 <?php endforeach; ?>
@@ -87,14 +87,14 @@ $pageUrl = static fn (int $page) => ['_name' => 'pcm-orders',
 <strong class="pcm-order-total-value"><?= $listing['available'] && isset($listing['total']) ? h(number_format($listing['total'], 0, ',', '.')) : '&mdash;' ?></strong>
 <?php if (!$listing['available'] || !isset($listing['total'])): ?><small class="d-block text-body-secondary">Contagem indisponível</small><?php endif; ?>
 </div></div></div>
-<div class="col-12 text-body-secondary" id="origin-date-help">Período pela Data de origem da OS.</div>
-<?php if (!empty($filters['period_start'])): ?><p class="text-body-secondary">Recorte do dashboard: <?= h($filters['period_start']) ?> a <?= h($filters['period_end']) ?>. Fechadas pela data geral TJ_DTPRFIM; abertas por origem. O filtro de emissão abaixo usa somente origem.</p><?php endif; ?>
+<div class="col-12 text-body-secondary" id="origin-date-help">Período pela data prevista de execução da O.S.</div>
+<?php if (!empty($filters['period_start'])): ?><p class="text-body-secondary">Recorte do dashboard: <?= h($filters['period_start']) ?> a <?= h($filters['period_end']) ?>. Fechadas pela data geral TJ_DTPRFIM; abertas pela data prevista.</p><?php endif; ?>
 <?php if (($filters['situacao'] ?? '') === 'C'): ?><p class="text-body-secondary">Consulta histórica de canceladas. Estas O.S. não entram nos indicadores de abertas ou fechadas.</p><?php endif; ?>
 <div class="col-12"><button class="btn btn-primary" type="submit">Pesquisar</button>
 <?= $this->Html->link('Limpar', ['_name' => 'pcm-orders'], ['class' => 'btn btn-outline-secondary']) ?>
 <span class="text-body-secondary ms-2">Para consultar canceladas, selecione a situação ou informe o número exato da O.S.</span></div>
 <?= $this->Form->end() ?></section>
-<?php if (($filters['analitico'] ?? '') === '1'): ?><p class="alert alert-secondary">Escopo analítico: Data de origem a partir de 01/01/2025.</p><?php endif; ?>
+<?php if (($filters['analitico'] ?? '') === '1'): ?><p class="alert alert-secondary">Escopo analítico: Data prevista a partir de 01/01/2025.</p><?php endif; ?>
 <?php if (!empty($listing['drilldown'])): ?><p class="alert alert-secondary pcm-active-drilldown"><strong>Filtro ativo: <?= h($areaName($filters['area'] ?? '')) ?> · <?= h($listing['drilldown']['label']) ?></strong>
 <span class="d-block"><?= h(number_format($listing['drilldown']['total'], 0, ',', '.')) ?> O.S. encontradas</span>
 <?= $this->Html->link('Limpar drill-down', ['_name' => 'pcm-orders', '?' => array_filter(['area' => $filters['area'] ?? '', 'unidade' => $filters['unidade'] ?? ''])], ['class' => 'alert-link']) ?></p><?php endif; ?>
@@ -102,11 +102,12 @@ $pageUrl = static fn (int $page) => ['_name' => 'pcm-orders',
 <div class="alert alert-secondary" role="status">Ordens do Protheus temporariamente indisponíveis. Tente novamente em instantes.</div>
 <?php else: ?>
 <section class="pcm-dashboard-section pcm-equipment-history"><div class="pcm-panel"><div class="pcm-sector-table-scroll" role="region" aria-label="Ordens de Serviço — rolagem horizontal" tabindex="0">
-<table class="table pcm-orders-table pcm-order-listing align-middle"><thead><tr><th class="pcm-order-number">O.S.</th><th class="pcm-order-description">Descrição</th><?php foreach (['Data de origem', 'Início real', 'Fim real', 'Equipamento', 'Serviço', 'Situação', 'Centro de custo', 'Área/Setor'] as $label): ?><th><?= h($label) ?></th><?php endforeach; ?></tr></thead>
+<table class="table pcm-orders-table pcm-order-listing align-middle"><thead><tr><th class="pcm-order-number">O.S.</th><th class="pcm-order-description">Descrição</th><?php foreach (['Data de Origem', 'Data Prevista', 'Início real', 'Fim real', 'Equipamento', 'Serviço', 'Situação', 'Centro de custo', 'Área/Setor'] as $label): ?><th><?= h($label) ?></th><?php endforeach; ?></tr></thead>
 <tbody>
 <?php foreach ($listing['orders'] as $row): ?>
 <tr><td class="pcm-order-number"><?= $this->Html->link($row['TJ_ORDEM'], ['_name' => 'pcm-protheus-order', 'number' => $row['TJ_ORDEM'], '?' => ['filial' => $row['TJ_FILIAL'], 'unit' => $filters['unidade'] ?? '']], ['class' => $this->OrderNumber->colorClass($row['TJ_SITUACA'] ?? null)]) ?><?= $this->element('order_audit_flags', ['order' => $row, 'excludeFlags' => ['invalid_date', 'date_out_of_range']]) ?></td>
 <td class="pcm-order-description"><?= $this->element('order_description', ['description' => \App\Service\Protheus\OrderDescriptions::listing($row)]) ?></td>
+<td><?= h($originDate($row['creation_date'] ?? null)) ?></td>
 <td<?= $originDateHasIssue($row) ? ' class="text-warning fw-semibold"' : '' ?>><?= h($originDate($row['origin_date'] ?? null)) ?></td>
 <td><?= h($protheusDate(\App\Service\Protheus\OrderDates::pair($row, 'actual_start')[0])) ?></td>
 <td><?= h($protheusDate(\App\Service\Protheus\OrderDates::pair($row, 'actual_end')[0])) ?></td>
@@ -116,7 +117,7 @@ $pageUrl = static fn (int $page) => ['_name' => 'pcm-orders',
 <td><?= h($display($row['TJ_CCUSTO'])) ?><?= $this->element('protheus_unit_label', ['costCenter' => $row['TJ_CCUSTO'] ?? null]) ?></td>
 <td><?= h($areaName($row['TJ_CODAREA'] ?? null)) ?></td></tr>
 <?php endforeach; ?>
-<?php if ($listing['orders'] === []): ?><tr><td colspan="10" class="pcm-empty-table">Nenhuma OS encontrada nesta página para os filtros informados.</td></tr><?php endif; ?>
+<?php if ($listing['orders'] === []): ?><tr><td colspan="11" class="pcm-empty-table">Nenhuma OS encontrada nesta página para os filtros informados.</td></tr><?php endif; ?>
 </tbody></table></div>
 <footer class="pcm-pagination"><span>Página <?= h($listing['page']) ?></span><nav class="d-flex gap-3 align-items-center" aria-label="Paginação das ordens">
 <?php if ($listing['page'] > 1): ?><?= $this->Html->link('Anterior', $pageUrl($listing['page'] - 1), ['class' => 'btn btn-outline-secondary']) ?><?php endif; ?>

@@ -111,7 +111,7 @@ final class ActionPlanTest extends TestCase
         self::assertSame('Ação', $orders[0]['description']);
     }
 
-    public function testRouteOrdersAreExcludedByFamilyAndFallbackEquipmentCode(): void
+    public function testActionPlanIncludesRouteOrdersWithAndWithoutEquipmentFamily(): void
     {
         $base = ['TJ_FILIAL' => '01', 'TJ_TERMINO' => 'N', 'reference_date' => '2026-10-01',
             'cost_center_name' => 'Setor', 'equipment_name' => 'Equipamento', 'description' => 'Ação',
@@ -121,7 +121,7 @@ final class ActionPlanTest extends TestCase
             array_replace($base, ['TJ_ORDEM' => '000002', 'TJ_CODBEM' => 'PREVELE FAB 01', 'equipment_family' => null]),
             array_replace($base, ['TJ_ORDEM' => '000003', 'TJ_CODBEM' => 'EQP-01', 'equipment_family' => 'MEC']),
         ]);
-        self::assertSame(['000003'], array_column($orders, 'number'));
+        self::assertSame(['000001', '000002', '000003'], array_column($orders, 'number'));
     }
 
     public function testDescriptionPrecedenceFirstValidEntryAndEmptySources(): void
